@@ -150,7 +150,7 @@
       </div>
 
       <div class="services-grid">
-        <article class="service-card reveal">
+        <article class="service-card reveal" data-service="Lavado Express" role="button" tabindex="0" aria-label="Elegir Lavado Express y completar la consulta">
           <div class="service-card-media">
             <img src="assets/img/trabajos/hrv-despues.jpg" alt="Honda HR-V después del Lavado Express" loading="lazy">
           </div>
@@ -170,10 +170,10 @@
               Limpieza de mantenimiento
             </li>
           </ul>
-          <p class="service-price-note">Consultá el precio según tu vehículo y su estado.</p>
+          <p class="service-price-note">Desde $20.000, según tu vehículo y su estado.</p>
         </article>
 
-        <article class="service-card is-featured reveal">
+        <article class="service-card is-featured reveal" data-service="Lavado Premium" role="button" tabindex="0" aria-label="Elegir Lavado Premium y completar la consulta">
           <div class="service-card-media">
             <img src="assets/img/trabajos/frontier-despues.jpg" alt="Nissan Frontier después del Lavado Premium" loading="lazy">
             <span class="badge">Más elegido</span>
@@ -207,7 +207,7 @@
               Detalles finales antes de la entrega
             </li>
           </ul>
-          <p class="service-price-note">Consultá el precio según tu vehículo y su estado.</p>
+          <p class="service-price-note">Desde $35.000, según tu vehículo y su estado.</p>
         </article>
       </div>
 
@@ -242,16 +242,35 @@
           <!-- Paso 1: Vehículo -->
           <section class="wizard-step" data-step="1">
             <h4 class="wizard-question" tabindex="-1">¿Qué vehículo tenés?</h4>
-            <div class="option-grid" data-group="vehiculo" role="group" aria-label="Tipo de vehículo">
-              <button type="button" class="option-card" data-value="Auto" aria-pressed="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm14 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM3 17V11l2-5h10l3 5h2a1 1 0 0 1 1 1v5"/></svg>
+            <div class="vehicle-input-wrap">
+              <label for="vehicleModel" class="visually-hidden">Modelo del vehículo</label>
+              <input type="text" id="vehicleModel" class="vehicle-input" placeholder="Ej: Toyota Corolla 2020" autocomplete="off">
+              <span class="wizard-hint">Escribí la marca y el modelo — detectamos la categoría automáticamente.</span>
+            </div>
+
+            <div class="vehicle-category-detect" id="vehicleCategoryDetect" hidden>
+              <span class="vehicle-category-badge" id="vehicleCategoryBadge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span id="vehicleCategoryBadgeText">Categoría detectada: Auto</span>
+              </span>
+              <button type="button" class="wizard-edit" id="vehicleCategoryChange">¿No es correcto? Elegir manualmente</button>
+            </div>
+
+            <div class="option-grid" data-group="categoria" id="categoryGrid" role="group" aria-label="Categoría del vehículo" hidden>
+              <button type="button" class="option-card" data-value="Auto" data-category="auto" aria-pressed="false">
+                <span class="option-card-emoji" aria-hidden="true">🚗</span>
                 Auto
               </button>
-              <button type="button" class="option-card" data-value="Camioneta" aria-pressed="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17V9a1 1 0 0 1 1-1h7l4 4h4a1 1 0 0 1 1 1v4M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm14 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"/></svg>
+              <button type="button" class="option-card" data-value="SUV" data-category="suv" aria-pressed="false">
+                <span class="option-card-emoji" aria-hidden="true">🚙</span>
+                SUV
+              </button>
+              <button type="button" class="option-card" data-value="Camioneta" data-category="camioneta" aria-pressed="false">
+                <span class="option-card-emoji" aria-hidden="true">🛻</span>
                 Camioneta
               </button>
             </div>
+
             <div class="wizard-nav">
               <button type="button" class="btn btn-primary wizard-next" data-next disabled>Continuar</button>
             </div>
@@ -265,14 +284,14 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
                 <span class="option-card-text">
                   <strong>Lavado Express</strong>
-                  <small>Ideal para mantenimiento habitual</small>
+                  <small id="priceExpress">Ideal para mantenimiento habitual</small>
                 </span>
               </button>
               <button type="button" class="option-card has-subtext" data-value="Lavado Premium" aria-pressed="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.9 6.3 6.9.6-5.2 4.6 1.6 6.8L12 16.9 5.8 20.3l1.6-6.8L2.2 8.9l6.9-.6Z"/></svg>
                 <span class="option-card-text">
                   <strong>Lavado Premium</strong>
-                  <small>Para una limpieza más completa y detallada</small>
+                  <small id="pricePremium">Para una limpieza más completa y detallada</small>
                 </span>
               </button>
             </div>
@@ -356,12 +375,28 @@
                 <button type="button" class="wizard-edit" data-edit="1" aria-label="Editar vehículo">Editar</button>
               </div>
               <div class="wizard-summary-row">
+                <span class="wizard-summary-icon" aria-hidden="true">📋</span>
+                <span class="wizard-summary-text">
+                  <span class="wizard-summary-label">Categoría</span>
+                  <span class="wizard-summary-value" data-summary="categoria">—</span>
+                </span>
+                <button type="button" class="wizard-edit" data-edit="1" aria-label="Editar categoría">Editar</button>
+              </div>
+              <div class="wizard-summary-row">
                 <span class="wizard-summary-icon" aria-hidden="true">✨</span>
                 <span class="wizard-summary-text">
                   <span class="wizard-summary-label">Servicio</span>
                   <span class="wizard-summary-value" data-summary="servicio">—</span>
                 </span>
                 <button type="button" class="wizard-edit" data-edit="2" aria-label="Editar servicio">Editar</button>
+              </div>
+              <div class="wizard-summary-row">
+                <span class="wizard-summary-icon" aria-hidden="true">💰</span>
+                <span class="wizard-summary-text">
+                  <span class="wizard-summary-label">Precio</span>
+                  <span class="wizard-summary-value" data-summary="precio">—</span>
+                </span>
+                <button type="button" class="wizard-edit" data-edit="2" aria-label="Editar servicio para cambiar el precio">Editar</button>
               </div>
               <div class="wizard-summary-row">
                 <span class="wizard-summary-icon" aria-hidden="true">📅</span>
@@ -372,7 +407,7 @@
                 <button type="button" class="wizard-edit" data-edit="3" aria-label="Editar fecha">Editar</button>
               </div>
               <div class="wizard-summary-row">
-                <span class="wizard-summary-icon" aria-hidden="true">🧽</span>
+                <span class="wizard-summary-icon" aria-hidden="true">🧼</span>
                 <span class="wizard-summary-text">
                   <span class="wizard-summary-label">Necesidad</span>
                   <span class="wizard-summary-value" data-summary="necesidad">—</span>

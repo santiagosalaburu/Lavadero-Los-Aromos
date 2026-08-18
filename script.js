@@ -14,6 +14,88 @@ function buildWhatsAppUrl(message) {
   return `${WA_BASE_URL}?text=${encodeURIComponent(message)}`;
 }
 
+/* =========================================================
+   PRECIOS Y CATEGORÍAS DE VEHÍCULO
+   -------------------------------------------------------
+   Precios de referencia ("desde") — modificar acá si cambian.
+   Lavado Express = lavado de mantenimiento.
+   Lavado Premium = lavado completo.
+   ========================================================= */
+const VEHICLE_CATEGORIES = {
+  auto: { label: 'Auto', emoji: '🚗' },
+  suv: { label: 'SUV', emoji: '🚙' },
+  camioneta: { label: 'Camioneta', emoji: '🛻' },
+};
+
+const PRICES = {
+  'Lavado Express': { auto: 20000, suv: 25000, camioneta: 30000 },
+  'Lavado Premium': { auto: 35000, suv: 40000, camioneta: 45000 },
+};
+
+function formatPrice(amount) {
+  return `$${amount.toLocaleString('es-AR')}`;
+}
+
+function getPrice(servicio, categoriaKey) {
+  if (!servicio || !categoriaKey || !PRICES[servicio]) return null;
+  const amount = PRICES[servicio][categoriaKey];
+  return typeof amount === 'number' ? amount : null;
+}
+
+/* Palabras clave para reconocer modelos comunes. Se revisan en este orden
+   (camioneta y SUV antes que auto) para que, por ejemplo, "Corolla Cross"
+   no quede mal clasificado como "Corolla" (auto). */
+const VEHICLE_KEYWORDS = {
+  camioneta: [
+    'hilux', 'ranger', 'amarok', 'frontier', 'triton', 'l200', 's10', 'colorado',
+    'raptor', 'f150', 'f-150', 'maverick', 'gladiator', 'toro', 'saveiro',
+  ],
+  suv: [
+    'corolla cross', 'suv', 'taos', 'compass', 'renegade', 'tracker', 'kicks',
+    'duster', 'captur', 'tucson', 'sportage', 'cr-v', 'crv', 'rav4', 'rav-4',
+    'hr-v', 'hrv', 'tiguan', 't-cross', 'tcross', 'nivus', 'kuga', 'ecosport',
+    'pulse', 'territory', 'cherokee', 'grand vitara', 'x-trail', 'xtrail',
+    'outlander', 'pajero', 'sorento', 'creta', 'stepway', '2008', '3008',
+  ],
+  auto: [
+    'corolla', 'golf', 'cronos', 'gol', 'polo', 'virtus', 'sandero', 'logan',
+    'onix', 'prisma', 'cruze', 'focus', 'fiesta', 'civic', 'city', 'yaris',
+    'etios', 'march', 'versa', 'sentra', 'clio', 'megane', 'fluence', 'palio',
+    'siena', 'punto', 'argo', 'mobi', '208', '308', 'c3', 'c4', 'baleno',
+    'swift', 'i10', 'i20', 'hb20', 'accent', 'elantra', 'jetta', 'bora',
+    'corsa', 'celta', 'agile', 'uno', '206', '207',
+  ],
+};
+
+const ACCENT_MAP = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ü: 'u', ñ: 'n' };
+
+function normalizeVehicleText(text) {
+  return (text || '')
+    .toLowerCase()
+    .replace(/[áéíóúüñ]/g, (ch) => ACCENT_MAP[ch])
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Intenta reconocer la categoría a partir del modelo escrito por el cliente. */
+function classifyVehicle(text) {
+  const norm = normalizeVehicleText(text);
+  if (!norm) return null;
+  const squashed = norm.replace(/\s+/g, '');
+
+  for (const categoriaKey of ['camioneta', 'suv', 'auto']) {
+    for (const keyword of VEHICLE_KEYWORDS[categoriaKey]) {
+      const kwNorm = normalizeVehicleText(keyword);
+      const matches = kwNorm.includes(' ')
+        ? norm.includes(kwNorm)
+        : squashed.includes(kwNorm.replace(/\s+/g, ''));
+      if (matches) return categoriaKey;
+    }
+  }
+  return null;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initHeaderNav();
   initMobileMenu();
@@ -21,10 +103,32 @@ document.addEventListener('DOMContentLoaded', () => {
   initGenericWhatsAppButtons();
   initSpecialWhatsAppButtons();
   initConfigurator();
+  initServiceCardLinks();
   initBeforeAfterSliders();
   initRevealAnimations();
   document.getElementById('footerYear').textContent = new Date().getFullYear();
 });
+
+/* =========================================================
+   CARDS DE SERVICIOS — llevan directo al selector
+   ========================================================= */
+function initServiceCardLinks() {
+  const cards = document.querySelectorAll('.service-card[data-service]');
+  if (!cards.length) return;
+
+  cards.forEach((card) => {
+    const activate = () => {
+      window.dispatchEvent(new CustomEvent('lavadero:preselect-service', { detail: card.dataset.service }));
+    };
+    card.addEventListener('click', activate);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        activate();
+      }
+    });
+  });
+}
 
 /* =========================================================
    HEADER — sombra/estado al hacer scroll
@@ -143,12 +247,15 @@ function initConfigurator() {
 
   const state = {
     vehiculo: null,
+    categoria: null,
     servicio: null,
     fecha: null,
     necesidad: null,
   };
+  let categoriaSource = null; // 'auto' | 'manual' — evita que la detección pise una elección manual
+  let pendingServicePreselect = null;
 
-  const stepOrder = ['vehiculo', 'servicio', 'fecha', 'necesidad'];
+  const stepValidityKeys = ['categoria', 'servicio', 'fecha', 'necesidad'];
   const stepLabels = {
     1: 'Vehículo',
     2: 'Servicio',
@@ -168,18 +275,35 @@ function initConfigurator() {
   const dateHint = document.getElementById('dateHint');
   const waBtn = document.getElementById('configuratorWaBtn');
 
+  const vehicleModelInput = document.getElementById('vehicleModel');
+  const categoryDetect = document.getElementById('vehicleCategoryDetect');
+  const categoryBadgeText = document.getElementById('vehicleCategoryBadgeText');
+  const categoryChangeBtn = document.getElementById('vehicleCategoryChange');
+  const categoryGrid = document.getElementById('categoryGrid');
+  const priceExpressEl = document.getElementById('priceExpress');
+  const pricePremiumEl = document.getElementById('pricePremium');
+
   function formatDate(isoDate) {
     const [year, month, day] = isoDate.split('-');
     return `${day}/${month}/${year}`;
   }
 
+  function categoriaKey() {
+    return state.categoria ? state.categoria.toLowerCase() : null;
+  }
+
   function buildMessage() {
-    let msg = 'Hola, quiero consultar por un lavado.\n';
-    msg += `🚗 Vehículo: ${state.vehiculo || 'a confirmar'}\n`;
+    const amount = getPrice(state.servicio, categoriaKey());
+    const precioTexto = amount ? `desde ${formatPrice(amount)}` : 'a confirmar';
+
+    let msg = 'Hola! Quiero consultar por un lavado.\n';
+    msg += `🚗 Vehículo: ${state.vehiculo || state.categoria || 'a confirmar'}\n`;
+    msg += `📋 Categoría: ${state.categoria || 'a confirmar'}\n`;
     msg += `✨ Servicio: ${state.servicio || 'a confirmar'}\n`;
+    msg += `💰 Precio: ${precioTexto}\n`;
     msg += `📅 Fecha aproximada: ${state.fecha || 'a confirmar'}\n`;
-    msg += `🧽 Necesidad: ${state.necesidad || 'a confirmar'}\n`;
-    msg += 'Quisiera consultar disponibilidad y precio.';
+    msg += `🧼 Necesidad: ${state.necesidad || 'a confirmar'}\n`;
+    msg += 'Quisiera consultar disponibilidad.';
     return msg;
   }
 
@@ -192,13 +316,32 @@ function initConfigurator() {
   function updateSummaryDisplay() {
     root.querySelectorAll('[data-summary]').forEach((el) => {
       const key = el.dataset.summary;
-      el.textContent = state[key] || '—';
+      if (key === 'precio') {
+        const amount = getPrice(state.servicio, categoriaKey());
+        el.textContent = amount ? `Desde ${formatPrice(amount)}` : '—';
+      } else if (key === 'vehiculo') {
+        el.textContent = state.vehiculo || state.categoria || '—';
+      } else {
+        el.textContent = state[key] || '—';
+      }
     });
     updateWaLink();
   }
 
+  function updateServicePrices() {
+    const key = categoriaKey();
+    const expressAmount = getPrice('Lavado Express', key);
+    const premiumAmount = getPrice('Lavado Premium', key);
+    priceExpressEl.textContent = expressAmount
+      ? `Ideal para mantenimiento habitual · Desde ${formatPrice(expressAmount)}`
+      : 'Ideal para mantenimiento habitual';
+    pricePremiumEl.textContent = premiumAmount
+      ? `Para una limpieza más completa y detallada · Desde ${formatPrice(premiumAmount)}`
+      : 'Para una limpieza más completa y detallada';
+  }
+
   function isStepValid(n) {
-    if (n >= 1 && n <= 4) return Boolean(state[stepOrder[n - 1]]);
+    if (n >= 1 && n <= 4) return Boolean(state[stepValidityKeys[n - 1]]);
     return true;
   }
 
@@ -224,6 +367,11 @@ function initConfigurator() {
   function goToStep(n) {
     if (n < 1 || n > totalSteps) return;
     currentStep = n;
+
+    if (n === 2) {
+      applyPendingServicePreselect();
+      updateServicePrices();
+    }
     updateNextButtonForStep(n);
 
     steps.forEach((stepEl) => {
@@ -281,6 +429,11 @@ function initConfigurator() {
           }
         }
 
+        if (groupName === 'categoria') {
+          categoriaSource = alreadySelected ? null : 'manual';
+          categoryDetect.hidden = true;
+        }
+
         updateNextButtonForStep(currentStep);
       });
     });
@@ -295,6 +448,67 @@ function initConfigurator() {
       if (dateHint) dateHint.hidden = false;
     }
     updateNextButtonForStep(currentStep);
+  });
+
+  // Modelo de vehículo escrito por el cliente → detección automática de categoría
+  function setCategoriaFromDetection(key) {
+    const cat = VEHICLE_CATEGORIES[key];
+    state.categoria = cat.label;
+    categoriaSource = 'auto';
+    categoryBadgeText.textContent = `Categoría detectada: ${cat.emoji} ${cat.label}`;
+    categoryDetect.hidden = false;
+    categoryGrid.hidden = true;
+    categoryGrid.querySelectorAll('.option-card').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.value === cat.label ? 'true' : 'false');
+    });
+    updateNextButtonForStep(currentStep);
+  }
+
+  function clearCategoriaDetection() {
+    categoryDetect.hidden = true;
+    if (categoriaSource !== 'manual') {
+      state.categoria = null;
+      categoryGrid.hidden = false;
+      categoryGrid.querySelectorAll('.option-card').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    }
+    updateNextButtonForStep(currentStep);
+  }
+
+  vehicleModelInput.addEventListener('input', () => {
+    state.vehiculo = vehicleModelInput.value.trim();
+    if (categoriaSource === 'manual') return;
+    const detected = classifyVehicle(vehicleModelInput.value);
+    if (detected) {
+      setCategoriaFromDetection(detected);
+    } else {
+      clearCategoriaDetection();
+    }
+  });
+
+  categoryChangeBtn.addEventListener('click', () => {
+    categoriaSource = 'manual';
+    categoryDetect.hidden = true;
+    categoryGrid.hidden = false;
+  });
+
+  // Al elegir un servicio desde las cards de "Nuestros servicios"
+  function applyPendingServicePreselect() {
+    if (!pendingServicePreselect) return;
+    const group = root.querySelector('.option-grid[data-group="servicio"]');
+    const btn = [...group.querySelectorAll('.option-card')].find((b) => b.dataset.value === pendingServicePreselect);
+    if (btn) {
+      group.querySelectorAll('.option-card').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      btn.setAttribute('aria-pressed', 'true');
+      state.servicio = pendingServicePreselect;
+    }
+    pendingServicePreselect = null;
+  }
+
+  window.addEventListener('lavadero:preselect-service', (e) => {
+    pendingServicePreselect = e.detail;
+    goToStep(1);
+    root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    vehicleModelInput.focus({ preventScroll: true });
   });
 
   // Navegación

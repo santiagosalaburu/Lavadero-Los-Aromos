@@ -1,25 +1,20 @@
 /* =========================================================
    LAVADERO LOS AROMOS — script.js
    =========================================================
-   Datos de contacto — modificar acá si cambian
+   Datos de contacto y precios: vienen de Supabase (ver content.js).
+   window.LAVADERO_CONTACT y window.LAVADERO_SERVICES ya están
+   definidos (con contenido de respaldo) para cuando este archivo
+   se ejecuta, así que siempre hay un valor válido para leer.
    ========================================================= */
-const CONTACT = {
-  whatsappNumber: '5492494464725', // formato internacional sin "+" ni espacios
-};
-
-const WA_BASE_URL = `https://wa.me/${CONTACT.whatsappNumber}`;
+const CONTACT = window.LAVADERO_CONTACT;
 
 /** Abre WhatsApp con un mensaje predefinido. */
 function buildWhatsAppUrl(message) {
-  return `${WA_BASE_URL}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${CONTACT.whatsappNumber}?text=${encodeURIComponent(message)}`;
 }
 
 /* =========================================================
-   PRECIOS Y CATEGORÍAS DE VEHÍCULO
-   -------------------------------------------------------
-   Precios de referencia ("desde") — modificar acá si cambian.
-   Lavado Express = lavado de mantenimiento.
-   Lavado Premium = lavado completo.
+   CATEGORÍAS DE VEHÍCULO (fijas, no editables desde Supabase)
    ========================================================= */
 const VEHICLE_CATEGORIES = {
   auto: { label: 'Auto', emoji: '🚗' },
@@ -27,19 +22,22 @@ const VEHICLE_CATEGORIES = {
   camioneta: { label: 'Camioneta', emoji: '🛻' },
 };
 
-const PRICES = {
-  'Lavado Express': { auto: 20000, suv: 25000, camioneta: 30000 },
-  'Lavado Premium': { auto: 35000, suv: 40000, camioneta: 45000 },
-};
-
 function formatPrice(amount) {
   return `$${amount.toLocaleString('es-AR')}`;
 }
 
-function getPrice(servicio, categoriaKey) {
-  if (!servicio || !categoriaKey || !PRICES[servicio]) return null;
-  const amount = PRICES[servicio][categoriaKey];
+/** Precio "desde" para un servicio (slug: 'express' | 'premium') y categoría. */
+function getPrice(servicioSlug, categoriaKey) {
+  const service = window.LAVADERO_SERVICES[servicioSlug];
+  if (!service || !categoriaKey) return null;
+  const amount = service.prices[categoriaKey];
   return typeof amount === 'number' ? amount : null;
+}
+
+/** Nombre visible de un servicio a partir de su slug. */
+function getServiceName(servicioSlug) {
+  const service = window.LAVADERO_SERVICES[servicioSlug];
+  return service ? service.name : null;
 }
 
 /* Palabras clave para reconocer modelos comunes. Se revisan en este orden
@@ -96,18 +94,38 @@ function classifyVehicle(text) {
   return null;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+async function bootLavaderoScript() {
+  // Estos no dependen del contenido de Supabase: se activan de inmediato
+  // para que el menú y la navegación funcionen aunque la carga tarde.
   initHeaderNav();
   initMobileMenu();
   initSmoothScroll();
+  document.getElementById('footerYear').textContent = new Date().getFullYear();
+
+  // Espera a que content.js termine de traer y aplicar los datos de
+  // Supabase (o falle de forma segura) antes de armar el resto, que sí
+  // depende de precios, textos y de la grilla de trabajos ya renderizada.
+  if (window.LavaderoContent && window.LavaderoContent.ready) {
+    await window.LavaderoContent.ready;
+  }
+
   initGenericWhatsAppButtons();
   initSpecialWhatsAppButtons();
   initConfigurator();
   initServiceCardLinks();
   initBeforeAfterSliders();
   initRevealAnimations();
-  document.getElementById('footerYear').textContent = new Date().getFullYear();
-});
+}
+
+// En index.html este script se carga antes de DOMContentLoaded (comportamiento
+// normal). En admin.html el contenido se inyecta dinámicamente después de que
+// el documento ya está listo, así que si DOMContentLoaded ya pasó, arrancamos
+// de inmediato en lugar de esperar un evento que nunca va a volver a disparar.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootLavaderoScript);
+} else {
+  bootLavaderoScript();
+}
 
 /* =========================================================
    CARDS DE SERVICIOS — llevan directo al selector
@@ -118,6 +136,9 @@ function initServiceCardLinks() {
 
   cards.forEach((card) => {
     const activate = () => {
+      // En modo edición del panel /admin, un clic sobre la card no debe
+      // abrir el configurador — interferiría con el doble clic para editar.
+      if (document.body.classList.contains('admin-edit-mode')) return;
       window.dispatchEvent(new CustomEvent('lavadero:preselect-service', { detail: card.dataset.service }));
     };
     card.addEventListener('click', activate);
@@ -208,9 +229,8 @@ function initSmoothScroll() {
    BOTONES DE WHATSAPP GENÉRICOS (header, hero, footer, flotante)
    ========================================================= */
 function initGenericWhatsAppButtons() {
-  const message = 'Hola, quiero consultar por un lavado. ¿Me pasan disponibilidad y precio?';
   document.querySelectorAll('.js-wa-generic').forEach((btn) => {
-    btn.setAttribute('href', buildWhatsAppUrl(message));
+    btn.setAttribute('href', buildWhatsAppUrl(CONTACT.genericMessage));
     btn.setAttribute('target', '_blank');
     btn.setAttribute('rel', 'noopener');
   });
@@ -220,19 +240,14 @@ function initGenericWhatsAppButtons() {
    BOTONES DE WHATSAPP — SERVICIOS ESPECIALES
    ========================================================= */
 function initSpecialWhatsAppButtons() {
-  const tapizadosMsg =
-    'Hola, quiero consultar por el lavado de tapizados. Quisiera saber precio y disponibilidad según el estado de mis asientos.';
-  const otrosMsg =
-    'Hola, quiero consultar por un trabajo especial (sillones, alfombras u otro). ¿Me pasan más información?';
-
   document.querySelectorAll('.js-wa-tapizados').forEach((btn) => {
-    btn.setAttribute('href', buildWhatsAppUrl(tapizadosMsg));
+    btn.setAttribute('href', buildWhatsAppUrl(CONTACT.tapizadosMessage));
     btn.setAttribute('target', '_blank');
     btn.setAttribute('rel', 'noopener');
   });
 
   document.querySelectorAll('.js-wa-otros').forEach((btn) => {
-    btn.setAttribute('href', buildWhatsAppUrl(otrosMsg));
+    btn.setAttribute('href', buildWhatsAppUrl(CONTACT.otrosMessage));
     btn.setAttribute('target', '_blank');
     btn.setAttribute('rel', 'noopener');
   });
@@ -295,11 +310,12 @@ function initConfigurator() {
   function buildMessage() {
     const amount = getPrice(state.servicio, categoriaKey());
     const precioTexto = amount ? `desde ${formatPrice(amount)}` : 'a confirmar';
+    const servicioNombre = getServiceName(state.servicio);
 
     let msg = 'Hola! Quiero consultar por un lavado.\n';
     msg += `🚗 Vehículo: ${state.vehiculo || state.categoria || 'a confirmar'}\n`;
     msg += `📋 Categoría: ${state.categoria || 'a confirmar'}\n`;
-    msg += `✨ Servicio: ${state.servicio || 'a confirmar'}\n`;
+    msg += `✨ Servicio: ${servicioNombre || 'a confirmar'}\n`;
     msg += `💰 Precio: ${precioTexto}\n`;
     msg += `📅 Fecha aproximada: ${state.fecha || 'a confirmar'}\n`;
     msg += `🧼 Necesidad: ${state.necesidad || 'a confirmar'}\n`;
@@ -321,6 +337,8 @@ function initConfigurator() {
         el.textContent = amount ? `Desde ${formatPrice(amount)}` : '—';
       } else if (key === 'vehiculo') {
         el.textContent = state.vehiculo || state.categoria || '—';
+      } else if (key === 'servicio') {
+        el.textContent = getServiceName(state.servicio) || '—';
       } else {
         el.textContent = state[key] || '—';
       }
@@ -330,8 +348,8 @@ function initConfigurator() {
 
   function updateServicePrices() {
     const key = categoriaKey();
-    const expressAmount = getPrice('Lavado Express', key);
-    const premiumAmount = getPrice('Lavado Premium', key);
+    const expressAmount = getPrice('express', key);
+    const premiumAmount = getPrice('premium', key);
     priceExpressEl.textContent = expressAmount
       ? `Ideal para mantenimiento habitual · Desde ${formatPrice(expressAmount)}`
       : 'Ideal para mantenimiento habitual';

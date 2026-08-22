@@ -1,0 +1,317 @@
+/* =========================================================
+   LAVADERO LOS AROMOS — admin.css
+   =========================================================
+   Estilos del panel de edición (/admin.html). Este archivo
+   NUNCA se carga desde index.html: si no existe o falla,
+   la página pública no se ve afectada en absoluto.
+   ========================================================= */
+
+/* Mientras no hay sesión iniciada, ocultamos todo excepto
+   el formulario de login. Se aplica por clase en <body> para
+   que no haya ni un parpadeo del contenido real sin loguearse. */
+body.admin-locked #siteRoot,
+body.admin-locked #adminBar {
+  display: none !important;
+}
+
+#siteRoot[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+/* ---------- Pantalla de login ---------- */
+.admin-login-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at top, var(--color-bg-alt), var(--color-bg));
+}
+
+.admin-login-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 36px 32px;
+  text-align: center;
+}
+
+.admin-login-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  margin-bottom: 16px;
+}
+
+.admin-login-card h1 {
+  font-family: var(--font-heading);
+  font-size: 1.4rem;
+  color: var(--color-text);
+  margin: 0 0 8px;
+}
+
+.admin-login-card > p {
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+  margin: 0 0 24px;
+  line-height: 1.5;
+}
+
+.admin-login-card label {
+  display: block;
+  text-align: left;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  margin: 14px 0 6px;
+}
+
+.admin-login-card input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.admin-login-card input:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.admin-login-card button[type="submit"] {
+  margin-top: 22px;
+  width: 100%;
+}
+
+.admin-login-error {
+  margin-top: 14px;
+  font-size: 0.85rem;
+  color: #ff8a8a;
+}
+
+/* ---------- Barra de modo edición ---------- */
+.admin-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+}
+
+.admin-bar button {
+  border: none;
+  background: rgba(10, 12, 15, 0.18);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-bar button:hover {
+  background: rgba(10, 12, 15, 0.3);
+}
+
+body.admin-edit-mode #siteRoot {
+  margin-top: 42px;
+}
+
+/* ---------- Afordancias de edición ---------- */
+body.admin-edit-mode .lv-editable,
+body.admin-edit-mode .lv-editable-image {
+  cursor: pointer;
+  border-radius: 4px;
+  transition: outline-color 0.15s var(--ease), background-color 0.15s var(--ease);
+  outline: 1.5px dashed transparent;
+  outline-offset: 3px;
+}
+
+body.admin-edit-mode .lv-editable:hover,
+body.admin-edit-mode .lv-editable-image:hover {
+  outline-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+}
+
+body.admin-edit-mode .lv-editable[contenteditable="true"] {
+  outline: 2px solid var(--color-accent-strong);
+  outline-offset: 3px;
+  background-color: var(--color-accent-soft);
+}
+
+body.admin-edit-mode .lv-editable-image {
+  position: relative;
+  display: inline-block;
+}
+
+body.admin-edit-mode .lv-saving {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Icono de cámara al pasar el mouse sobre una imagen editable */
+body.admin-edit-mode .lv-editable-image::after {
+  content: "📷 Cambiar imagen";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 15, 0.55);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.15s var(--ease);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+body.admin-edit-mode .lv-editable-image:hover::after {
+  opacity: 1;
+}
+
+/* ---------- Editor de listas (features / items) ---------- */
+.lv-list-editor {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-accent);
+  background: var(--color-surface-alt);
+}
+
+.lv-list-editor textarea {
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 10px;
+}
+
+.lv-list-editor-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lv-btn-save,
+.lv-btn-cancel {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lv-btn-save {
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+}
+
+.lv-btn-save:hover {
+  background: var(--color-btn-bg-hover);
+}
+
+.lv-btn-cancel {
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-strong);
+}
+
+.lv-btn-cancel:hover {
+  color: var(--color-text);
+  border-color: var(--color-text-muted);
+}
+
+/* ---------- Editor de precios ---------- */
+.lv-price-editor {
+  margin: 8px 0;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-accent);
+  background: var(--color-surface-alt);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.lv-price-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.lv-price-editor input {
+  width: 110px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.lv-price-editor .lv-list-editor-actions {
+  margin-top: 0;
+}
+
+/* ---------- Toast de confirmación ---------- */
+.lv-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  z-index: 10000;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 12px 20px;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.lv-toast.lv-toast-show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.lv-toast.lv-toast-error {
+  border-color: #ff8a8a;
+  color: #ff8a8a;
+}

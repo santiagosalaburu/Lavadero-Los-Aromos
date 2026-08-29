@@ -14,7 +14,11 @@ function buildWhatsAppUrl(message) {
 }
 
 /* =========================================================
-   CATEGORÍAS DE VEHÍCULO (fijas, no editables desde Supabase)
+   CATEGORÍAS DE VEHÍCULO — lo único que ve el cliente
+   (fijas, no editables desde Supabase). El reconocimiento fino
+   de marca+modelo (5 categorías internas) vive en
+   vehicle-database.js; acá solo se usan para mostrar la
+   etiqueta pública correcta ("Auto" / "SUV" / "Camioneta").
    ========================================================= */
 const VEHICLE_CATEGORIES = {
   auto: { label: 'Auto', emoji: '🚗' },
@@ -22,76 +26,55 @@ const VEHICLE_CATEGORIES = {
   camioneta: { label: 'Camioneta', emoji: '🛻' },
 };
 
+/* Convierte una categoría interna (auto_chico, auto_mediano, suv,
+   camioneta, camioneta_xl) en la clave de VEHICLE_CATEGORIES
+   correspondiente ('auto' | 'suv' | 'camioneta'). */
+function publicCategoryKey(internalCategory) {
+  const label = window.INTERNAL_TO_PUBLIC_CATEGORY[internalCategory]; // 'Auto' | 'SUV' | 'Camioneta'
+  const entry = Object.entries(VEHICLE_CATEGORIES).find(([, v]) => v.label === label);
+  return entry ? entry[0] : null;
+}
+
 function formatPrice(amount) {
   return `$${amount.toLocaleString('es-AR')}`;
 }
 
-/** Precio "desde" para un servicio (slug: 'express' | 'premium') y categoría. */
-function getPrice(servicioSlug, categoriaKey) {
-  const service = window.LAVADERO_SERVICES[servicioSlug];
-  if (!service || !categoriaKey) return null;
-  const amount = service.prices[categoriaKey];
+/* =========================================================
+   PRECIOS — fijos por categoría interna de tamaño (ver
+   vehicle-database.js para cómo se calcula esa categoría a
+   partir de la marca/modelo). No vienen de Supabase: para
+   cambiarlos hay que editar esta tabla.
+   ========================================================= */
+const PRICING_TABLE = {
+  express: { // Lavado de mantenimiento
+    auto_chico: 20000,
+    auto_mediano: 23000,
+    suv: 25000,
+    camioneta: 30000,
+    camioneta_xl: 38000,
+  },
+  premium: { // Lavado completo
+    auto_chico: 35000,
+    auto_mediano: 38000,
+    suv: 40000,
+    camioneta: 45000,
+    camioneta_xl: 55000,
+  },
+};
+
+/** Precio "desde" para un servicio (slug: 'express' | 'premium') según la categoría interna del vehículo. */
+function getPrice(servicioSlug, categoriaInterna) {
+  if (!categoriaInterna) return null;
+  const table = PRICING_TABLE[servicioSlug];
+  if (!table) return null;
+  const amount = table[categoriaInterna];
   return typeof amount === 'number' ? amount : null;
 }
 
-/** Nombre visible de un servicio a partir de su slug. */
+/** Nombre visible de un servicio a partir de su slug (sigue viniendo de Supabase). */
 function getServiceName(servicioSlug) {
   const service = window.LAVADERO_SERVICES[servicioSlug];
   return service ? service.name : null;
-}
-
-/* Palabras clave para reconocer modelos comunes. Se revisan en este orden
-   (camioneta y SUV antes que auto) para que, por ejemplo, "Corolla Cross"
-   no quede mal clasificado como "Corolla" (auto). */
-const VEHICLE_KEYWORDS = {
-  camioneta: [
-    'hilux', 'ranger', 'amarok', 'frontier', 'triton', 'l200', 's10', 'colorado',
-    'raptor', 'f150', 'f-150', 'maverick', 'gladiator', 'toro', 'saveiro',
-  ],
-  suv: [
-    'corolla cross', 'suv', 'taos', 'compass', 'renegade', 'tracker', 'kicks',
-    'duster', 'captur', 'tucson', 'sportage', 'cr-v', 'crv', 'rav4', 'rav-4',
-    'hr-v', 'hrv', 'tiguan', 't-cross', 'tcross', 'nivus', 'kuga', 'ecosport',
-    'pulse', 'territory', 'cherokee', 'grand vitara', 'x-trail', 'xtrail',
-    'outlander', 'pajero', 'sorento', 'creta', 'stepway', '2008', '3008',
-  ],
-  auto: [
-    'corolla', 'golf', 'cronos', 'gol', 'polo', 'virtus', 'sandero', 'logan',
-    'onix', 'prisma', 'cruze', 'focus', 'fiesta', 'civic', 'city', 'yaris',
-    'etios', 'march', 'versa', 'sentra', 'clio', 'megane', 'fluence', 'palio',
-    'siena', 'punto', 'argo', 'mobi', '208', '308', 'c3', 'c4', 'baleno',
-    'swift', 'i10', 'i20', 'hb20', 'accent', 'elantra', 'jetta', 'bora',
-    'corsa', 'celta', 'agile', 'uno', '206', '207',
-  ],
-};
-
-const ACCENT_MAP = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ü: 'u', ñ: 'n' };
-
-function normalizeVehicleText(text) {
-  return (text || '')
-    .toLowerCase()
-    .replace(/[áéíóúüñ]/g, (ch) => ACCENT_MAP[ch])
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** Intenta reconocer la categoría a partir del modelo escrito por el cliente. */
-function classifyVehicle(text) {
-  const norm = normalizeVehicleText(text);
-  if (!norm) return null;
-  const squashed = norm.replace(/\s+/g, '');
-
-  for (const categoriaKey of ['camioneta', 'suv', 'auto']) {
-    for (const keyword of VEHICLE_KEYWORDS[categoriaKey]) {
-      const kwNorm = normalizeVehicleText(keyword);
-      const matches = kwNorm.includes(' ')
-        ? norm.includes(kwNorm)
-        : squashed.includes(kwNorm.replace(/\s+/g, ''));
-      if (matches) return categoriaKey;
-    }
-  }
-  return null;
 }
 
 async function bootLavaderoScript() {
@@ -262,7 +245,8 @@ function initConfigurator() {
 
   const state = {
     vehiculo: null,
-    categoria: null,
+    categoria: null, // etiqueta pública: 'Auto' | 'SUV' | 'Camioneta' — la única que ve el cliente
+    categoriaInterna: null, // categoría de 5 niveles (auto_chico...camioneta_xl) — solo para calcular precio
     servicio: null,
     fecha: null,
     necesidad: null,
@@ -303,12 +287,8 @@ function initConfigurator() {
     return `${day}/${month}/${year}`;
   }
 
-  function categoriaKey() {
-    return state.categoria ? state.categoria.toLowerCase() : null;
-  }
-
   function buildMessage() {
-    const amount = getPrice(state.servicio, categoriaKey());
+    const amount = getPrice(state.servicio, state.categoriaInterna);
     const precioTexto = amount ? `desde ${formatPrice(amount)}` : 'a confirmar';
     const servicioNombre = getServiceName(state.servicio);
 
@@ -333,7 +313,7 @@ function initConfigurator() {
     root.querySelectorAll('[data-summary]').forEach((el) => {
       const key = el.dataset.summary;
       if (key === 'precio') {
-        const amount = getPrice(state.servicio, categoriaKey());
+        const amount = getPrice(state.servicio, state.categoriaInterna);
         el.textContent = amount ? `Desde ${formatPrice(amount)}` : '—';
       } else if (key === 'vehiculo') {
         el.textContent = state.vehiculo || state.categoria || '—';
@@ -347,9 +327,8 @@ function initConfigurator() {
   }
 
   function updateServicePrices() {
-    const key = categoriaKey();
-    const expressAmount = getPrice('express', key);
-    const premiumAmount = getPrice('premium', key);
+    const expressAmount = getPrice('express', state.categoriaInterna);
+    const premiumAmount = getPrice('premium', state.categoriaInterna);
     priceExpressEl.textContent = expressAmount
       ? `Ideal para mantenimiento habitual · Desde ${formatPrice(expressAmount)}`
       : 'Ideal para mantenimiento habitual';
@@ -383,7 +362,7 @@ function initConfigurator() {
   }
 
   function goToStep(n) {
-    if (n < 1 || n > totalSteps) return;
+    if (!Number.isInteger(n) || n < 1 || n > totalSteps) return;
     currentStep = n;
 
     if (n === 2) {
@@ -450,6 +429,9 @@ function initConfigurator() {
         if (groupName === 'categoria') {
           categoriaSource = alreadySelected ? null : 'manual';
           categoryDetect.hidden = true;
+          // Al elegir la categoría a mano no sabemos si es la versión chica
+          // o grande de ese grupo, así que se usa la intermedia por defecto.
+          state.categoriaInterna = alreadySelected ? null : window.MANUAL_CATEGORY_DEFAULT[state.categoria];
         }
 
         updateNextButtonForStep(currentStep);
@@ -468,10 +450,14 @@ function initConfigurator() {
     updateNextButtonForStep(currentStep);
   });
 
-  // Modelo de vehículo escrito por el cliente → detección automática de categoría
-  function setCategoriaFromDetection(key) {
-    const cat = VEHICLE_CATEGORIES[key];
+  // Modelo de vehículo escrito por el cliente → detección automática de categoría.
+  // "internalCategory" es una de las 5 categorías internas (auto_chico...camioneta_xl,
+  // ver vehicle-database.js); acá se traduce a la etiqueta pública que ve el cliente.
+  function setCategoriaFromDetection(internalCategory) {
+    const publicKey = publicCategoryKey(internalCategory); // 'auto' | 'suv' | 'camioneta'
+    const cat = VEHICLE_CATEGORIES[publicKey];
     state.categoria = cat.label;
+    state.categoriaInterna = internalCategory;
     categoriaSource = 'auto';
     categoryBadgeText.textContent = `Categoría detectada: ${cat.emoji} ${cat.label}`;
     categoryDetect.hidden = false;
@@ -486,6 +472,7 @@ function initConfigurator() {
     categoryDetect.hidden = true;
     if (categoriaSource !== 'manual') {
       state.categoria = null;
+      state.categoriaInterna = null;
       categoryGrid.hidden = false;
       categoryGrid.querySelectorAll('.option-card').forEach((b) => b.setAttribute('aria-pressed', 'false'));
     }
@@ -495,9 +482,9 @@ function initConfigurator() {
   vehicleModelInput.addEventListener('input', () => {
     state.vehiculo = vehicleModelInput.value.trim();
     if (categoriaSource === 'manual') return;
-    const detected = classifyVehicle(vehicleModelInput.value);
-    if (detected) {
-      setCategoriaFromDetection(detected);
+    const { category } = window.classifyVehicleSize(vehicleModelInput.value);
+    if (category) {
+      setCategoriaFromDetection(category);
     } else {
       clearCategoriaDetection();
     }
@@ -541,7 +528,10 @@ function initConfigurator() {
     btn.addEventListener('click', () => goToStep(currentStep - 1));
   });
 
-  root.querySelectorAll('.wizard-edit').forEach((btn) => {
+  // ".wizard-edit" también se usa como estilo visual en el botón "Elegir
+  // manualmente" del paso 1, que no tiene data-edit — ese no debe saltar
+  // de paso, solo el botón "Editar" real del resumen (paso 5).
+  root.querySelectorAll('.wizard-edit[data-edit]').forEach((btn) => {
     btn.addEventListener('click', () => goToStep(Number(btn.dataset.edit)));
   });
 

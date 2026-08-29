@@ -84,6 +84,7 @@ async function unlock() {
 
   try {
     await loadSiteMarkup();
+    await loadScript('vehicle-database.js');
     await loadScript('content.js');
     if (window.LavaderoContent && window.LavaderoContent.ready) {
       await window.LavaderoContent.ready;
@@ -153,7 +154,8 @@ const TEXT_FIELDS = [
   { id: 'aboutTitle', table: 'site_settings', column: 'about_title', match: SETTINGS_MATCH },
   { id: 'aboutText', table: 'site_settings', column: 'about_text', match: SETTINGS_MATCH },
   { id: 'footerTagline', table: 'site_settings', column: 'footer_tagline', match: SETTINGS_MATCH },
-  { id: 'locationAddress', table: 'site_settings', column: 'address', match: SETTINGS_MATCH },
+  { id: 'locationAddress', table: 'site_settings', column: 'address', match: SETTINGS_MATCH, sync: ['footerAddressLink'] },
+  { id: 'instagramLinkMain', table: 'site_settings', column: 'instagram_handle', match: SETTINGS_MATCH, sync: [{ id: 'footerInstagramLink', prefix: 'Instagram: ' }] },
 
   { id: 'serviceNameExpress', table: 'services', column: 'name', match: { slug: 'express' }, sync: ['wizardServiceNameExpress'] },
   { id: 'serviceDescExpress', table: 'services', column: 'description', match: { slug: 'express' } },
@@ -176,6 +178,7 @@ const LIST_FIELDS = [
 ];
 
 const IMAGE_FIELDS = [
+  { id: 'heroImage', table: 'site_settings', column: 'hero_image_url', match: SETTINGS_MATCH },
   { id: 'serviceImageExpress', table: 'services', column: 'image_url', match: { slug: 'express' } },
   { id: 'serviceImagePremium', table: 'services', column: 'image_url', match: { slug: 'premium' } },
 ];
@@ -185,11 +188,16 @@ const PRICE_FIELDS = [
   { id: 'servicePriceNotePremium', table: 'services', match: { slug: 'premium' }, columns: { auto: 'price_auto', suv: 'price_suv', camioneta: 'price_camioneta' } },
 ];
 
+const PHONE_FIELDS = [
+  { id: 'whatsappNumberDisplay', table: 'site_settings', column: 'whatsapp_number', match: SETTINGS_MATCH, sync: ['footerWhatsappLink'] },
+];
+
 function initEditMode() {
   TEXT_FIELDS.forEach((f) => wireTextField(document.getElementById(f.id), f));
   LIST_FIELDS.forEach((f) => wireListField(document.getElementById(f.id), f));
   IMAGE_FIELDS.forEach((f) => wireImageField(document.getElementById(f.id), f));
   PRICE_FIELDS.forEach((f) => wirePriceField(document.getElementById(f.id), f));
+  PHONE_FIELDS.forEach((f) => wirePhoneField(document.getElementById(f.id), f));
 
   document.querySelectorAll('#worksGrid > [data-row-id]').forEach((card) => {
     const match = { id: Number(card.dataset.rowId) };
@@ -203,6 +211,21 @@ function initEditMode() {
     const match = { id: Number(point.dataset.rowId) };
     wireTextField(point.querySelector('h3'), { table: 'about_points', column: 'title', match });
     wireTextField(point.querySelector('p'), { table: 'about_points', column: 'description', match });
+  });
+}
+
+/* =========================================================
+   Copia el mismo valor (o una versión con prefijo) hacia otros
+   elementos que muestran el mismo dato en otra parte de la
+   página (ej: la dirección se repite en Ubicación y en el pie).
+   ========================================================= */
+function applySync(sync, value) {
+  if (!sync) return;
+  sync.forEach((entry) => {
+    const id = typeof entry === 'string' ? entry : entry.id;
+    const prefix = typeof entry === 'string' ? '' : (entry.prefix || '');
+    const other = document.getElementById(id);
+    if (other) other.textContent = `${prefix}${value}`;
   });
 }
 
@@ -254,12 +277,7 @@ function startTextEdit(el, field) {
       showToast('No se pudo guardar el cambio.', true);
       return;
     }
-    if (field.sync) {
-      field.sync.forEach((id) => {
-        const other = document.getElementById(id);
-        if (other) other.textContent = newValue;
-      });
-    }
+    applySync(field.sync, newValue);
     showToast('Guardado ✓');
   };
 
@@ -489,5 +507,73 @@ async function startPriceEdit(el, field) {
     }
     cleanup();
     showToast('Precios actualizados ✓');
+  });
+}
+
+/* =========================================================
+   Edición del número de WhatsApp — un campo dedicado en vez de
+   texto libre, porque este valor también arma el link real de
+   WhatsApp: hay que guardarlo siempre en solo dígitos, sin que
+   el cliente tenga que saber ese detalle.
+   ========================================================= */
+function wirePhoneField(el, field) {
+  if (!el) return;
+  el.classList.add('lv-editable');
+  el.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    startPhoneEdit(el, field);
+  });
+}
+
+function startPhoneEdit(el, field) {
+  if (el.dataset.editing) return;
+  el.dataset.editing = 'true';
+
+  const currentDigits = (window.LAVADERO_CONTACT.whatsappNumber || '').replace(/\D/g, '');
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'lv-price-editor';
+  wrapper.innerHTML = `
+    <label>Número de WhatsApp (con código de país, solo números)
+      <input type="tel" class="lv-phone-input" placeholder="5492494464725">
+    </label>
+    <div class="lv-list-editor-actions">
+      <button type="button" class="lv-btn-save">Guardar</button>
+      <button type="button" class="lv-btn-cancel">Cancelar</button>
+    </div>
+  `;
+  wrapper.querySelector('.lv-phone-input').value = currentDigits;
+
+  el.insertAdjacentElement('afterend', wrapper);
+  el.style.display = 'none';
+  wrapper.querySelector('.lv-phone-input').focus();
+
+  const cleanup = () => {
+    wrapper.remove();
+    el.style.display = '';
+    delete el.dataset.editing;
+  };
+
+  wrapper.querySelector('.lv-btn-cancel').addEventListener('click', cleanup);
+  wrapper.querySelector('.lv-btn-save').addEventListener('click', async () => {
+    const digits = wrapper.querySelector('.lv-phone-input').value.replace(/\D/g, '');
+    if (digits.length < 10) {
+      showToast('Ingresá el número completo, con código de país (ej: 5492494464725).', true);
+      return;
+    }
+
+    const { error } = await sb.from(field.table).update({ [field.column]: digits }).match(field.match);
+    if (error) {
+      console.warn(error);
+      showToast('No se pudo guardar.', true);
+      return;
+    }
+
+    window.LAVADERO_CONTACT.whatsappNumber = digits;
+    el.textContent = `+${digits}`;
+    applySync(field.sync, `WhatsApp: +${digits}`);
+    cleanup();
+    showToast('Número actualizado ✓');
   });
 }

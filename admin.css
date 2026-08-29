@@ -137,6 +137,23 @@ body.admin-edit-mode #siteRoot {
   margin-top: 42px;
 }
 
+/* El sitio público usa estas capas para efectos visuales (degradé sobre
+   la foto de cada servicio) y para que arrastrar el comparador antes/después
+   funcione (las imágenes tienen pointer-events:none ahí para que el mouse
+   "atraviese" hasta el manejador). En modo edición eso mismo tapa el doble
+   clic antes de que llegue a la imagen real, así que se revierte acá. */
+body.admin-edit-mode .service-card-media::after {
+  pointer-events: none;
+}
+
+body.admin-edit-mode .ba-slider img {
+  pointer-events: auto;
+}
+
+body.admin-edit-mode .ba-handle {
+  pointer-events: none;
+}
+
 /* ---------- Afordancias de edición ---------- */
 body.admin-edit-mode .lv-editable,
 body.admin-edit-mode .lv-editable-image {
@@ -150,13 +167,36 @@ body.admin-edit-mode .lv-editable-image {
 body.admin-edit-mode .lv-editable:hover,
 body.admin-edit-mode .lv-editable-image:hover {
   outline-color: var(--color-accent);
-  background-color: var(--color-accent-soft);
 }
 
+/* Estado "editando" — tiene que verse claramente distinto de que el
+   navegador simplemente seleccionó el texto con el doble clic normal,
+   si no parece que el doble clic "no hizo nada". */
 body.admin-edit-mode .lv-editable[contenteditable="true"] {
+  position: relative;
   outline: 2px solid var(--color-accent-strong);
   outline-offset: 3px;
   background-color: var(--color-accent-soft);
+  border-radius: 4px;
+}
+
+body.admin-edit-mode .lv-editable[contenteditable="true"]::before {
+  content: "✏️ Editando — Enter para guardar, Esc para cancelar";
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: 4px;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--color-text-inverse);
+  background: var(--color-accent-strong);
+  padding: 3px 9px;
+  border-radius: 999px;
+  z-index: 20;
+  pointer-events: none;
 }
 
 body.admin-edit-mode .lv-editable-image {

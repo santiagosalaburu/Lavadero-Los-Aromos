@@ -121,11 +121,19 @@ function applySiteSettings(rows) {
   const s = Array.isArray(rows) ? rows[0] : rows;
   if (!s) return;
 
-  if (s.whatsapp_number) window.LAVADERO_CONTACT.whatsappNumber = s.whatsapp_number;
+  if (s.whatsapp_number) {
+    window.LAVADERO_CONTACT.whatsappNumber = s.whatsapp_number;
+    // El número visible como texto (acá y en el footer) se arma siempre a
+    // partir de esta misma columna, para que nunca quede desactualizado
+    // respecto del link real de WhatsApp.
+    setText('whatsappNumberDisplay', `+${s.whatsapp_number}`);
+    setText('footerWhatsappLink', `WhatsApp: +${s.whatsapp_number}`);
+  }
   if (s.whatsapp_message_generic) window.LAVADERO_CONTACT.genericMessage = s.whatsapp_message_generic;
 
   setText('heroTitle', s.hero_title);
   setText('heroSubtitle', s.hero_subtitle);
+  setImgSrc('heroImage', s.hero_image_url);
   setText('aboutTitle', s.about_title);
   setText('aboutText', s.about_text);
   setText('footerTagline', s.footer_tagline);

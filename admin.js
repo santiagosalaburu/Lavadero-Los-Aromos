@@ -183,10 +183,9 @@ const IMAGE_FIELDS = [
   { id: 'serviceImagePremium', table: 'services', column: 'image_url', match: { slug: 'premium' } },
 ];
 
-const PRICE_FIELDS = [
-  { id: 'servicePriceNoteExpress', table: 'services', match: { slug: 'express' }, columns: { auto: 'price_auto', suv: 'price_suv', camioneta: 'price_camioneta' } },
-  { id: 'servicePriceNotePremium', table: 'services', match: { slug: 'premium' }, columns: { auto: 'price_auto', suv: 'price_suv', camioneta: 'price_camioneta' } },
-];
+// No hay PRICE_FIELDS: los precios se decidió mantenerlos fijos en el
+// código (PRICING_TABLE, en script.js), no editables desde este panel.
+// La nota "Desde $X..." de cada card se arma sola a partir de esa tabla.
 
 const PHONE_FIELDS = [
   { id: 'whatsappNumberDisplay', table: 'site_settings', column: 'whatsapp_number', match: SETTINGS_MATCH, sync: ['footerWhatsappLink'] },
@@ -196,7 +195,6 @@ function initEditMode() {
   TEXT_FIELDS.forEach((f) => wireTextField(document.getElementById(f.id), f));
   LIST_FIELDS.forEach((f) => wireListField(document.getElementById(f.id), f));
   IMAGE_FIELDS.forEach((f) => wireImageField(document.getElementById(f.id), f));
-  PRICE_FIELDS.forEach((f) => wirePriceField(document.getElementById(f.id), f));
   PHONE_FIELDS.forEach((f) => wirePhoneField(document.getElementById(f.id), f));
 
   document.querySelectorAll('#worksGrid > [data-row-id]').forEach((card) => {
@@ -426,89 +424,9 @@ function triggerImageUpload(imgEl, field) {
   input.click();
 }
 
-/* =========================================================
-   Edición de precios (los 3 valores del servicio a la vez)
-   ========================================================= */
-function wirePriceField(el, field) {
-  if (!el) return;
-  el.classList.add('lv-editable');
-  el.addEventListener('dblclick', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    startPriceEdit(el, field);
-  });
-}
-
-async function startPriceEdit(el, field) {
-  if (el.dataset.editing) return;
-  el.dataset.editing = 'true';
-
-  const { columns } = field;
-  const { data, error } = await sb
-    .from(field.table)
-    .select(`${columns.auto},${columns.suv},${columns.camioneta}`)
-    .match(field.match)
-    .single();
-
-  if (error || !data) {
-    console.warn(error);
-    showToast('No se pudieron cargar los precios.', true);
-    delete el.dataset.editing;
-    return;
-  }
-
-  const wrapper = document.createElement('div');
-  wrapper.className = 'lv-price-editor';
-  wrapper.innerHTML = `
-    <label>Auto <input type="number" min="0" step="500" class="lv-price-auto"></label>
-    <label>SUV <input type="number" min="0" step="500" class="lv-price-suv"></label>
-    <label>Camioneta <input type="number" min="0" step="500" class="lv-price-camioneta"></label>
-    <div class="lv-list-editor-actions">
-      <button type="button" class="lv-btn-save">Guardar</button>
-      <button type="button" class="lv-btn-cancel">Cancelar</button>
-    </div>
-  `;
-  wrapper.querySelector('.lv-price-auto').value = data[columns.auto];
-  wrapper.querySelector('.lv-price-suv').value = data[columns.suv];
-  wrapper.querySelector('.lv-price-camioneta').value = data[columns.camioneta];
-
-  el.insertAdjacentElement('afterend', wrapper);
-  el.style.display = 'none';
-  wrapper.querySelector('.lv-price-auto').focus();
-
-  const cleanup = () => {
-    wrapper.remove();
-    el.style.display = '';
-    delete el.dataset.editing;
-  };
-
-  wrapper.querySelector('.lv-btn-cancel').addEventListener('click', cleanup);
-  wrapper.querySelector('.lv-btn-save').addEventListener('click', async () => {
-    const auto = parseInt(wrapper.querySelector('.lv-price-auto').value, 10);
-    const suv = parseInt(wrapper.querySelector('.lv-price-suv').value, 10);
-    const camioneta = parseInt(wrapper.querySelector('.lv-price-camioneta').value, 10);
-    if ([auto, suv, camioneta].some((n) => !Number.isFinite(n) || n < 0)) {
-      showToast('Ingresá precios válidos.', true);
-      return;
-    }
-
-    const payload = { [columns.auto]: auto, [columns.suv]: suv, [columns.camioneta]: camioneta };
-    const { error: updErr } = await sb.from(field.table).update(payload).match(field.match);
-    if (updErr) {
-      console.warn(updErr);
-      showToast('No se pudo guardar.', true);
-      return;
-    }
-
-    el.textContent = `Desde $${auto.toLocaleString('es-AR')}, según tu vehículo y su estado.`;
-    const slug = field.match.slug;
-    if (slug && window.LAVADERO_SERVICES && window.LAVADERO_SERVICES[slug]) {
-      window.LAVADERO_SERVICES[slug].prices = { auto, suv, camioneta };
-    }
-    cleanup();
-    showToast('Precios actualizados ✓');
-  });
-}
+// (El editor de precios del panel se sacó: los precios ahora son fijos en
+// PRICING_TABLE dentro de script.js — ver el informe final para cómo
+// cambiarlos.)
 
 /* =========================================================
    Edición del número de WhatsApp — un campo dedicado en vez de

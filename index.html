@@ -233,9 +233,11 @@
             <span class="wizard-dot-line"></span>
             <span class="wizard-dot" data-dot="4">4</span>
             <span class="wizard-dot-line"></span>
-            <span class="wizard-dot" data-dot="5">✓</span>
+            <span class="wizard-dot" data-dot="5">5</span>
+            <span class="wizard-dot-line"></span>
+            <span class="wizard-dot" data-dot="6">✓</span>
           </div>
-          <p class="wizard-step-label" id="wizardStepLabel" aria-live="polite">Paso 1 de 5 · Vehículo</p>
+          <p class="wizard-step-label" id="wizardStepLabel" aria-live="polite">Paso 1 de 6 · Vehículo</p>
         </div>
 
         <div class="wizard-steps" id="wizardSteps">
@@ -268,6 +270,14 @@
               <button type="button" class="option-card" data-value="Camioneta" data-category="camioneta" aria-pressed="false">
                 <span class="option-card-emoji" aria-hidden="true">🛻</span>
                 Camioneta
+              </button>
+              <button type="button" class="option-card" data-value="Utilitario" data-category="utilitario" aria-pressed="false">
+                <span class="option-card-emoji" aria-hidden="true">📦</span>
+                Utilitario
+              </button>
+              <button type="button" class="option-card" data-value="Furgón" data-category="furgon" aria-pressed="false">
+                <span class="option-card-emoji" aria-hidden="true">🚚</span>
+                Furgón
               </button>
             </div>
 
@@ -360,8 +370,43 @@
             </div>
           </section>
 
-          <!-- Paso 5: Revisión + WhatsApp -->
+          <!-- Paso 5: Lavado de tapizados -->
           <section class="wizard-step" data-step="5" hidden>
+            <h4 class="wizard-question" tabindex="-1">¿Querés realizar lavado de tapizados?</h4>
+            <p class="wizard-step-hint">Desde $15.000 por asiento.</p>
+            <div class="option-grid" data-group="tapizados" role="group" aria-label="Lavado de tapizados">
+              <button type="button" class="option-card" data-value="Sí" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                Sí
+              </button>
+              <button type="button" class="option-card" data-value="No" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                No
+              </button>
+            </div>
+
+            <div id="tapizadosSeatsWrap" hidden>
+              <h5 class="wizard-question" tabindex="-1">¿Cuántos asientos querés lavar?</h5>
+              <div class="option-grid" data-group="tapizadosAsientos" role="group" aria-label="Cantidad de asientos">
+                <button type="button" class="option-card" data-value="1" aria-pressed="false"><span class="option-card-emoji" aria-hidden="true">🪑</span>1 asiento</button>
+                <button type="button" class="option-card" data-value="2" aria-pressed="false"><span class="option-card-emoji" aria-hidden="true">🪑</span>2 asientos</button>
+                <button type="button" class="option-card" data-value="3" aria-pressed="false"><span class="option-card-emoji" aria-hidden="true">🪑</span>3 asientos</button>
+                <button type="button" class="option-card" data-value="4" aria-pressed="false"><span class="option-card-emoji" aria-hidden="true">🪑</span>4 asientos</button>
+                <button type="button" class="option-card" data-value="5" aria-pressed="false"><span class="option-card-emoji" aria-hidden="true">🪑</span>5 asientos</button>
+                <button type="button" class="option-card" data-value="6" aria-pressed="false"><span class="option-card-emoji" aria-hidden="true">🪑</span>6 asientos</button>
+                <button type="button" class="option-card" data-value="7" aria-pressed="false"><span class="option-card-emoji" aria-hidden="true">🪑</span>7 asientos</button>
+              </div>
+              <p class="wizard-hint" id="tapizadosPriceHint" hidden></p>
+            </div>
+
+            <div class="wizard-nav">
+              <button type="button" class="btn btn-secondary wizard-back" data-back>Volver</button>
+              <button type="button" class="btn btn-primary wizard-next" data-next disabled>Continuar</button>
+            </div>
+          </section>
+
+          <!-- Paso 6: Revisión + WhatsApp -->
+          <section class="wizard-step" data-step="6" hidden>
             <h4 class="wizard-question" tabindex="-1">Revisá tu consulta</h4>
             <p class="wizard-step-hint">Podés volver y cambiar cualquier dato antes de enviarlo.</p>
 
@@ -414,18 +459,45 @@
                 </span>
                 <button type="button" class="wizard-edit" data-edit="4" aria-label="Editar necesidad">Editar</button>
               </div>
+              <div class="wizard-summary-row">
+                <span class="wizard-summary-icon" aria-hidden="true">🪑</span>
+                <span class="wizard-summary-text">
+                  <span class="wizard-summary-label">Lavado de tapizados</span>
+                  <span class="wizard-summary-value" data-summary="tapizados">—</span>
+                </span>
+                <button type="button" class="wizard-edit" data-edit="5" aria-label="Editar lavado de tapizados">Editar</button>
+              </div>
+              <div class="wizard-summary-row" data-summary-row="tapizadosPrecio" hidden>
+                <span class="wizard-summary-icon" aria-hidden="true">💵</span>
+                <span class="wizard-summary-text">
+                  <span class="wizard-summary-label">Precio tapizados</span>
+                  <span class="wizard-summary-value" data-summary="tapizadosPrecio">—</span>
+                </span>
+                <button type="button" class="wizard-edit" data-edit="5" aria-label="Editar lavado de tapizados">Editar</button>
+              </div>
+              <div class="wizard-summary-row">
+                <span class="wizard-summary-icon" aria-hidden="true">🧾</span>
+                <span class="wizard-summary-text">
+                  <span class="wizard-summary-label">Total estimado</span>
+                  <span class="wizard-summary-value" data-summary="total">—</span>
+                </span>
+              </div>
             </div>
 
             <p class="wizard-note">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
               Es una consulta, no una reserva. La fecha es solo una referencia: te confirmamos disponibilidad y precio por WhatsApp.
             </p>
+            <p class="wizard-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+              Los precios indicados son valores iniciales y pueden variar según el estado y las condiciones del vehículo.
+            </p>
 
             <div class="wizard-nav">
               <button type="button" class="btn btn-secondary wizard-back" data-back>Volver</button>
               <a href="#" class="btn btn-whatsapp btn-lg" id="configuratorWaBtn">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.198.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.148-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12.004 2.003c-5.514 0-9.997 4.483-9.997 9.997 0 1.762.462 3.483 1.34 4.997L2 22l5.127-1.34a9.96 9.96 0 0 0 4.877 1.24h.004c5.514 0 9.997-4.483 9.997-9.997 0-2.67-1.04-5.18-2.928-7.07a9.93 9.93 0 0 0-7.073-2.93zm0 18.174h-.003a8.16 8.16 0 0 1-4.163-1.14l-.299-.177-3.043.796.812-2.966-.194-.304a8.163 8.163 0 0 1-1.256-4.386c0-4.512 3.671-8.184 8.15-8.184a8.12 8.12 0 0 1 5.767 2.393 8.1 8.1 0 0 1 2.386 5.795c-.002 4.512-3.673 8.173-8.157 8.173z"/></svg>
-                Consultar por WhatsApp
+                Enviar consulta
               </a>
             </div>
           </section>

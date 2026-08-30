@@ -16,21 +16,25 @@ function buildWhatsAppUrl(message) {
 /* =========================================================
    CATEGORÍAS DE VEHÍCULO — lo único que ve el cliente
    (fijas, no editables desde Supabase). El reconocimiento fino
-   de marca+modelo (5 categorías internas) vive en
+   de marca+modelo (6 categorías internas) vive en
    vehicle-database.js; acá solo se usan para mostrar la
-   etiqueta pública correcta ("Auto" / "SUV" / "Camioneta").
+   etiqueta pública correcta. "Camioneta" y "Camioneta grande"
+   son la MISMA etiqueta pública ("Camioneta") — la diferencia
+   es solo interna, para calcular el precio.
    ========================================================= */
 const VEHICLE_CATEGORIES = {
   auto: { label: 'Auto', emoji: '🚗' },
   suv: { label: 'SUV', emoji: '🚙' },
   camioneta: { label: 'Camioneta', emoji: '🛻' },
+  utilitario: { label: 'Utilitario', emoji: '📦' },
+  furgon: { label: 'Furgón', emoji: '🚚' },
 };
 
-/* Convierte una categoría interna (auto_chico, auto_mediano, suv,
-   camioneta, camioneta_xl) en la clave de VEHICLE_CATEGORIES
-   correspondiente ('auto' | 'suv' | 'camioneta'). */
+/* Convierte una categoría interna (auto, suv, camioneta,
+   camioneta_grande, utilitario, furgon) en la clave de
+   VEHICLE_CATEGORIES correspondiente. */
 function publicCategoryKey(internalCategory) {
-  const label = window.INTERNAL_TO_PUBLIC_CATEGORY[internalCategory]; // 'Auto' | 'SUV' | 'Camioneta'
+  const label = window.INTERNAL_TO_PUBLIC_CATEGORY[internalCategory]; // 'Auto' | 'SUV' | 'Camioneta' | 'Utilitario' | 'Furgón'
   const entry = Object.entries(VEHICLE_CATEGORIES).find(([, v]) => v.label === label);
   return entry ? entry[0] : null;
 }
@@ -39,28 +43,38 @@ function formatPrice(amount) {
   return `$${amount.toLocaleString('es-AR')}`;
 }
 
+/** Precio "desde", en el formato exigido en todo el sitio: "Desde $XX.XXX". */
+function formatFromPrice(amount) {
+  return `Desde ${formatPrice(amount)}`;
+}
+
 /* =========================================================
-   PRECIOS — fijos por categoría interna de tamaño (ver
-   vehicle-database.js para cómo se calcula esa categoría a
-   partir de la marca/modelo). No vienen de Supabase: para
-   cambiarlos hay que editar esta tabla.
+   PRECIOS — CENTRALIZADOS ACÁ, en un único lugar. No vienen de
+   Supabase: para cambiarlos hay que editar esta tabla (ver
+   vehicle-database.js para cómo se calcula la categoría interna
+   a partir de la marca/modelo escrita por el cliente).
    ========================================================= */
 const PRICING_TABLE = {
   express: { // Lavado de mantenimiento
-    auto_chico: 20000,
-    auto_mediano: 23000,
-    suv: 25000,
-    camioneta: 30000,
-    camioneta_xl: 38000,
+    auto: 25000,
+    suv: 30000,
+    camioneta: 35000,
+    camioneta_grande: 40000,
+    utilitario: 35000,
+    furgon: 45000,
   },
   premium: { // Lavado completo
-    auto_chico: 35000,
-    auto_mediano: 38000,
-    suv: 40000,
-    camioneta: 45000,
-    camioneta_xl: 55000,
+    auto: 40000,
+    suv: 45000,
+    camioneta: 50000,
+    camioneta_grande: 60000,
+    utilitario: 50000,
+    furgon: 65000,
   },
 };
+
+/** Precio del lavado de tapizados, por asiento. */
+const TAPIZADOS_PRICE_PER_SEAT = 15000;
 
 /** Precio "desde" para un servicio (slug: 'express' | 'premium') según la categoría interna del vehículo. */
 function getPrice(servicioSlug, categoriaInterna) {
@@ -77,12 +91,23 @@ function getServiceName(servicioSlug) {
   return service ? service.name : null;
 }
 
+/* Nota de precio de cada card de "Nuestros servicios" ("Desde $X...").
+   Se arma acá, a partir de PRICING_TABLE (categoría "auto", la más
+   económica), para que quede como único origen de precios de la página. */
+function updateServiceCardPriceNotes() {
+  const noteExpress = document.getElementById('servicePriceNoteExpress');
+  const notePremium = document.getElementById('servicePriceNotePremium');
+  if (noteExpress) noteExpress.textContent = `${formatFromPrice(PRICING_TABLE.express.auto)}, según tu vehículo y su estado.`;
+  if (notePremium) notePremium.textContent = `${formatFromPrice(PRICING_TABLE.premium.auto)}, según tu vehículo y su estado.`;
+}
+
 async function bootLavaderoScript() {
   // Estos no dependen del contenido de Supabase: se activan de inmediato
   // para que el menú y la navegación funcionen aunque la carga tarde.
   initHeaderNav();
   initMobileMenu();
   initSmoothScroll();
+  updateServiceCardPriceNotes();
   document.getElementById('footerYear').textContent = new Date().getFullYear();
 
   // Espera a que content.js termine de traer y aplicar los datos de
@@ -245,24 +270,26 @@ function initConfigurator() {
 
   const state = {
     vehiculo: null,
-    categoria: null, // etiqueta pública: 'Auto' | 'SUV' | 'Camioneta' — la única que ve el cliente
-    categoriaInterna: null, // categoría de 5 niveles (auto_chico...camioneta_xl) — solo para calcular precio
+    categoria: null, // etiqueta pública: 'Auto' | 'SUV' | 'Camioneta' | 'Utilitario' | 'Furgón' — la única que ve el cliente
+    categoriaInterna: null, // categoría interna (auto, suv, camioneta, camioneta_grande, utilitario, furgon) — solo para calcular precio
     servicio: null,
     fecha: null,
     necesidad: null,
+    tapizados: null, // 'Sí' | 'No'
+    tapizadosAsientos: null, // número de asientos (1-7), solo si tapizados === 'Sí'
   };
   let categoriaSource = null; // 'auto' | 'manual' — evita que la detección pise una elección manual
   let pendingServicePreselect = null;
 
-  const stepValidityKeys = ['categoria', 'servicio', 'fecha', 'necesidad'];
   const stepLabels = {
     1: 'Vehículo',
     2: 'Servicio',
     3: 'Fecha',
     4: 'Necesidad',
-    5: 'Revisá tu consulta',
+    5: 'Tapizados',
+    6: 'Revisá tu consulta',
   };
-  const totalSteps = 5;
+  const totalSteps = 6;
   let currentStep = 1;
 
   const steps = root.querySelectorAll('.wizard-step');
@@ -282,24 +309,51 @@ function initConfigurator() {
   const priceExpressEl = document.getElementById('priceExpress');
   const pricePremiumEl = document.getElementById('pricePremium');
 
+  const tapizadosSeatsWrap = document.getElementById('tapizadosSeatsWrap');
+  const tapizadosPriceHint = document.getElementById('tapizadosPriceHint');
+  const tapizadosAsientosGroup = root.querySelector('.option-grid[data-group="tapizadosAsientos"]');
+
   function formatDate(isoDate) {
     const [year, month, day] = isoDate.split('-');
     return `${day}/${month}/${year}`;
   }
 
+  // Precio del lavado de tapizados según los asientos elegidos (o null si
+  // no aplica). Centralizado acá para no repetir la cuenta en 3 lugares.
+  function tapizadosAmount() {
+    if (state.tapizados !== 'Sí' || !state.tapizadosAsientos) return null;
+    return TAPIZADOS_PRICE_PER_SEAT * state.tapizadosAsientos;
+  }
+
+  function totalAmount() {
+    const servicio = getPrice(state.servicio, state.categoriaInterna) || 0;
+    const tapizados = tapizadosAmount() || 0;
+    const total = servicio + tapizados;
+    return total > 0 ? total : null;
+  }
+
   function buildMessage() {
     const amount = getPrice(state.servicio, state.categoriaInterna);
-    const precioTexto = amount ? `desde ${formatPrice(amount)}` : 'a confirmar';
     const servicioNombre = getServiceName(state.servicio);
+    const tapizAmount = tapizadosAmount();
+    const total = totalAmount();
 
     let msg = 'Hola! Quiero consultar por un lavado.\n';
     msg += `🚗 Vehículo: ${state.vehiculo || state.categoria || 'a confirmar'}\n`;
     msg += `📋 Categoría: ${state.categoria || 'a confirmar'}\n`;
     msg += `✨ Servicio: ${servicioNombre || 'a confirmar'}\n`;
-    msg += `💰 Precio: ${precioTexto}\n`;
+    msg += `💰 Precio: ${amount ? formatFromPrice(amount) : 'a confirmar'}\n`;
     msg += `📅 Fecha aproximada: ${state.fecha || 'a confirmar'}\n`;
     msg += `🧼 Necesidad: ${state.necesidad || 'a confirmar'}\n`;
-    msg += 'Quisiera consultar disponibilidad.';
+    msg += `🪑 Lavado de tapizados: ${state.tapizados || 'a confirmar'}\n`;
+    if (state.tapizados === 'Sí') {
+      msg += `🔢 Cantidad de asientos: ${state.tapizadosAsientos || 'a confirmar'}\n`;
+      msg += `💵 Precio tapizados: ${tapizAmount ? formatFromPrice(tapizAmount) : 'a confirmar'}\n`;
+    }
+    if (total) {
+      msg += `🧾 Total estimado: ${formatFromPrice(total)}\n`;
+    }
+    msg += 'Quisiera consultar disponibilidad y precio final.';
     return msg;
   }
 
@@ -309,16 +363,44 @@ function initConfigurator() {
     waBtn.setAttribute('rel', 'noopener');
   }
 
+  function updateTapizadosPriceHint() {
+    if (!tapizadosPriceHint) return;
+    const amount = tapizadosAmount();
+    if (amount) {
+      tapizadosPriceHint.textContent = `Lavado de tapizados: ${formatFromPrice(amount)}`;
+      tapizadosPriceHint.hidden = false;
+    } else {
+      tapizadosPriceHint.hidden = true;
+    }
+  }
+
   function updateSummaryDisplay() {
+    const tapizRow = root.querySelector('[data-summary-row="tapizadosPrecio"]');
+    if (tapizRow) tapizRow.hidden = state.tapizados !== 'Sí';
+
     root.querySelectorAll('[data-summary]').forEach((el) => {
       const key = el.dataset.summary;
       if (key === 'precio') {
         const amount = getPrice(state.servicio, state.categoriaInterna);
-        el.textContent = amount ? `Desde ${formatPrice(amount)}` : '—';
+        el.textContent = amount ? formatFromPrice(amount) : '—';
       } else if (key === 'vehiculo') {
         el.textContent = state.vehiculo || state.categoria || '—';
       } else if (key === 'servicio') {
         el.textContent = getServiceName(state.servicio) || '—';
+      } else if (key === 'tapizados') {
+        if (!state.tapizados) el.textContent = '—';
+        else if (state.tapizados === 'Sí') {
+          const n = state.tapizadosAsientos;
+          el.textContent = `Sí — ${n ? `${n} asiento${n === 1 ? '' : 's'}` : 'a confirmar'}`;
+        } else {
+          el.textContent = 'No';
+        }
+      } else if (key === 'tapizadosPrecio') {
+        const amount = tapizadosAmount();
+        el.textContent = amount ? formatFromPrice(amount) : '—';
+      } else if (key === 'total') {
+        const total = totalAmount();
+        el.textContent = total ? formatFromPrice(total) : '—';
       } else {
         el.textContent = state[key] || '—';
       }
@@ -330,15 +412,22 @@ function initConfigurator() {
     const expressAmount = getPrice('express', state.categoriaInterna);
     const premiumAmount = getPrice('premium', state.categoriaInterna);
     priceExpressEl.textContent = expressAmount
-      ? `Ideal para mantenimiento habitual · Desde ${formatPrice(expressAmount)}`
+      ? `Ideal para mantenimiento habitual · ${formatFromPrice(expressAmount)}`
       : 'Ideal para mantenimiento habitual';
     pricePremiumEl.textContent = premiumAmount
-      ? `Para una limpieza más completa y detallada · Desde ${formatPrice(premiumAmount)}`
+      ? `Para una limpieza más completa y detallada · ${formatFromPrice(premiumAmount)}`
       : 'Para una limpieza más completa y detallada';
   }
 
+  const STEP_VALIDITY_KEYS = { 1: 'categoria', 2: 'servicio', 3: 'fecha', 4: 'necesidad' };
+
   function isStepValid(n) {
-    if (n >= 1 && n <= 4) return Boolean(state[stepValidityKeys[n - 1]]);
+    if (n === 5) {
+      if (!state.tapizados) return false;
+      if (state.tapizados === 'Sí') return Boolean(state.tapizadosAsientos);
+      return true;
+    }
+    if (STEP_VALIDITY_KEYS[n]) return Boolean(state[STEP_VALIDITY_KEYS[n]]);
     return true;
   }
 
@@ -432,6 +521,23 @@ function initConfigurator() {
           // Al elegir la categoría a mano no sabemos si es la versión chica
           // o grande de ese grupo, así que se usa la intermedia por defecto.
           state.categoriaInterna = alreadySelected ? null : window.MANUAL_CATEGORY_DEFAULT[state.categoria];
+        }
+
+        if (groupName === 'tapizados') {
+          const wantsTapizados = !alreadySelected && btn.dataset.value === 'Sí';
+          if (tapizadosSeatsWrap) tapizadosSeatsWrap.hidden = !wantsTapizados;
+          if (!wantsTapizados) {
+            state.tapizadosAsientos = null;
+            if (tapizadosAsientosGroup) {
+              tapizadosAsientosGroup.querySelectorAll('.option-card').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+            }
+          }
+          updateTapizadosPriceHint();
+        }
+
+        if (groupName === 'tapizadosAsientos') {
+          state.tapizadosAsientos = state.tapizadosAsientos ? Number(state.tapizadosAsientos) : null;
+          updateTapizadosPriceHint();
         }
 
         updateNextButtonForStep(currentStep);

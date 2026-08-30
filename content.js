@@ -26,15 +26,13 @@ window.LAVADERO_CONTACT = {
   otrosMessage: 'Hola, quiero consultar por un trabajo especial (sillones, alfombras u otro). ¿Me pasan más información?',
 };
 
+// Los precios YA NO viven acá: desde que se agregaron las 5 categorías
+// internas de tamaño, el precio real se calcula con PRICING_TABLE en
+// script.js. Acá solo queda el nombre visible de cada servicio, que sigue
+// siendo editable desde el panel (columna "name" en Supabase).
 window.LAVADERO_SERVICES = {
-  express: {
-    name: 'Lavado Express',
-    prices: { auto: 20000, suv: 25000, camioneta: 30000 },
-  },
-  premium: {
-    name: 'Lavado Premium',
-    prices: { auto: 35000, suv: 40000, camioneta: 45000 },
-  },
+  express: { name: 'Lavado Express' },
+  premium: { name: 'Lavado Premium' },
 };
 
 const ABOUT_ICON_PATHS = {
@@ -172,11 +170,6 @@ function applyServices(rows) {
 
     window.LAVADERO_SERVICES[slug] = {
       name: row.name || window.LAVADERO_SERVICES[slug].name,
-      prices: {
-        auto: row.price_auto ?? window.LAVADERO_SERVICES[slug].prices.auto,
-        suv: row.price_suv ?? window.LAVADERO_SERVICES[slug].prices.suv,
-        camioneta: row.price_camioneta ?? window.LAVADERO_SERVICES[slug].prices.camioneta,
-      },
     };
 
     const cap = slug.charAt(0).toUpperCase() + slug.slice(1);
@@ -193,12 +186,8 @@ function applyServices(rows) {
       }
       setText('serviceBadgePremium', row.badge_text);
     }
-
-    // Nota de precio de la card de arriba: se arma con el menor precio (Auto) como anticipo.
-    const priceNoteEl = document.getElementById(`servicePriceNote${cap}`);
-    if (priceNoteEl && typeof row.price_auto === 'number') {
-      priceNoteEl.textContent = `Desde $${row.price_auto.toLocaleString('es-AR')}, según tu vehículo y su estado.`;
-    }
+    // La nota de precio de la card ("Desde $X...") ya no sale de Supabase:
+    // la arma script.js a partir de PRICING_TABLE (ver updateServiceCardPriceNotes).
   });
 }
 

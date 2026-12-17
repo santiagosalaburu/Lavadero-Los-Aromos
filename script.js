@@ -55,21 +55,26 @@ function formatFromPrice(amount) {
    a partir de la marca/modelo escrita por el cliente).
    ========================================================= */
 const PRICING_TABLE = {
+  // Escala v5 (17/12/2026). Express = completo − $10.000.
+  // El precio final se confirma al recibir el vehículo, según su estado:
+  // sucio +$5.000 · muy sucio +$10.000 · extremo +$20.000 · mascota +$5.000.
   express: { // Lavado de mantenimiento
-    auto: 25000,
-    suv: 30000,
-    camioneta: 35000,
-    camioneta_grande: 40000,
-    utilitario: 35000,
-    furgon: 45000,
+    auto: 30000,
+    auto_mediano: 35000,
+    suv: 40000,
+    camioneta: 45000,
+    camioneta_grande: 55000,
+    utilitario: 45000,
+    furgon: 60000,
   },
   premium: { // Lavado completo
     auto: 40000,
-    suv: 45000,
-    camioneta: 50000,
-    camioneta_grande: 60000,
-    utilitario: 50000,
-    furgon: 65000,
+    auto_mediano: 45000,
+    suv: 50000,
+    camioneta: 55000,
+    camioneta_grande: 65000,
+    utilitario: 55000,
+    furgon: 70000,
   },
 };
 
@@ -271,7 +276,7 @@ function initConfigurator() {
   const state = {
     vehiculo: null,
     categoria: null, // etiqueta pública: 'Auto' | 'SUV' | 'Camioneta' | 'Utilitario' | 'Furgón' — la única que ve el cliente
-    categoriaInterna: null, // categoría interna (auto, suv, camioneta, camioneta_grande, utilitario, furgon) — solo para calcular precio
+    categoriaInterna: null, // categoría interna (auto, auto_mediano, suv, camioneta, camioneta_grande, utilitario, furgon) — solo para calcular precio
     servicio: null,
     fecha: null,
     necesidad: null,

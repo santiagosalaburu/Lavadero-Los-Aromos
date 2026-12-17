@@ -3,7 +3,7 @@
    =========================================================
    Mapeo de marca + modelo → categoría INTERNA de tamaño, para
    calcular el precio real según el vehículo. El cliente nunca
-   ve estas 6 categorías tal cual: en la web solo aparece
+   ve estas 7 categorías tal cual: en la web solo aparece
    "Auto", "SUV", "Camioneta", "Utilitario" o "Furgón" — la
    diferencia entre "camioneta" y "camioneta_grande" es interna,
    solo para el precio (ver INTERNAL_TO_PUBLIC_CATEGORY).
@@ -14,7 +14,11 @@
    se guarda el archivo.
 
    Categorías internas:
-     auto              → autos chicos, medianos y sedanes
+     auto              → autos chicos (Gol, Corsa, Ka, Clio, Up, Mobi...)
+     auto_mediano      → autos medianos y sedanes (Yaris, Onix, Corolla,
+                          Cruze, Nivus...) — al cliente se le muestra
+                          igual que "Auto"
+     camioneta         → incluye SW4 y Pajero
      suv               → SUVs y crossovers
      camioneta         → pickups medianas (Hilux, Ranger, Amarok...)
      camioneta_grande  → pickups grandes tipo pickup americana
@@ -30,79 +34,89 @@ const VEHICLE_MODEL_DATABASE = {
      ======================================================= */
   auto: [
     // Toyota
-    'toyota corolla', 'toyota yaris', 'toyota etios', 'toyota prius', 'toyota camry',
-    'toyota corolla xei', 'toyota corolla seg', 'toyota corolla gli', 'toyota starlet',
+    'toyota etios', 'toyota prius',     'toyota starlet',
     'toyota tercel', 'toyota corona',
 
     // Volkswagen
     'vw gol', 'volkswagen gol', 'vw gol trend', 'volkswagen gol trend',
     'vw up', 'volkswagen up', 'vw up!', 'volkswagen up!',
-    'vw polo', 'volkswagen polo', 'vw virtus', 'volkswagen virtus',
-    'vw vento', 'volkswagen vento', 'vw bora', 'volkswagen bora',
-    'vw golf', 'volkswagen golf', 'vw fox', 'volkswagen fox',
-    'vw voyage', 'volkswagen voyage', 'vw passat', 'volkswagen passat',
-    'vw suran', 'volkswagen suran', 'vw gacel', 'volkswagen gacel',
-    'vw senda', 'volkswagen senda', 'vw jetta', 'volkswagen jetta',
-    'vw saveiro', 'volkswagen saveiro', // versión cabina simple sin caja -> se prioriza como auto salvo que se aclare pickup
+    'vw polo', 'volkswagen polo',         'vw golf', 'volkswagen golf', 'vw fox', 'volkswagen fox',
+    'vw voyage', 'volkswagen voyage',     'vw suran', 'volkswagen suran', 'vw gacel', 'volkswagen gacel',
+    'vw senda', 'volkswagen senda',     'vw saveiro', 'volkswagen saveiro', // versión cabina simple sin caja -> se prioriza como auto salvo que se aclare pickup
 
     // Fiat
-    'fiat cronos', 'fiat argo', 'fiat mobi', 'fiat uno', 'fiat palio',
+    'fiat argo', 'fiat mobi', 'fiat uno', 'fiat palio',
     'fiat siena', 'fiat grand siena', 'fiat punto', 'fiat tipo', 'fiat linea',
     'fiat 500', 'fiat duna', 'fiat spazio', 'fiat regata', 'fiat premio',
     'fiat oggi', 'fiat elba', 'fiat 147', 'fiat 128', 'fiat 600', 'fiat 133',
 
     // Chevrolet
-    'chevrolet onix', 'chevrolet prisma', 'chevrolet classic', 'chevrolet corsa',
-    'chevrolet corsa classic', 'chevrolet agile', 'chevrolet cruze', 'chevrolet aveo',
+    'chevrolet classic', 'chevrolet corsa',
+    'chevrolet corsa classic', 'chevrolet agile', 'chevrolet aveo',
     'chevrolet sonic', 'chevrolet astra', 'chevrolet vectra', 'chevrolet malibu',
     'chevrolet spark', 'chevrolet celta', 'chevrolet meriva', 'chevrolet zafira',
     'chevrolet chevy', 'chevrolet monza', 'chevrolet corsa wind', 'chevrolet corsa evolution',
 
     // Ford
-    'ford fiesta', 'ford focus', 'ford ka', 'ford mondeo', 'ford escort',
-    'ford orion', 'ford fiesta kd', 'ford fiesta max', 'ford focus sedan',
-    'ford focus hatchback', 'ford falcon', 'ford taunus', 'ford sierra', 'ford verona',
+    'ford fiesta', 'ford ka', 'ford escort',
+    'ford orion', 'ford fiesta kd', 'ford fiesta max',     'ford falcon', 'ford taunus', 'ford sierra', 'ford verona',
 
     // Renault
-    'renault clio', 'renault clio mio', 'renault logan', 'renault sandero',
-    'renault symbol', 'renault fluence', 'renault megane', 'renault laguna',
+    'renault clio', 'renault clio mio', 'renault logan',     'renault symbol', 'renault laguna',
     'renault twingo', 'renault kwid', 'renault 19', 'renault r19', 'renault 9',
     'renault r9', 'renault 11', 'renault r11', 'renault 12', 'renault r12',
     'renault 18', 'renault r18', 'renault 21', 'renault express',
-    'renault scenic', 'renault stepway',
-
+    'renault scenic', 
     // Peugeot
-    'peugeot 208', 'peugeot 207', 'peugeot 206', 'peugeot 307', 'peugeot 308',
-    'peugeot 408', 'peugeot 407', 'peugeot 405', 'peugeot 504', 'peugeot 106',
-    'peugeot 306', 'peugeot 406', 'peugeot 508', 'peugeot 301', 'peugeot 205',
+    'peugeot 208', 'peugeot 207', 'peugeot 206', 'peugeot 307',     'peugeot 407', 'peugeot 405', 'peugeot 504', 'peugeot 106',
+    'peugeot 306', 'peugeot 406', 'peugeot 301', 'peugeot 205',
 
     // Citroën
     'citroen c3', 'citroën c3', 'citroen c3 picasso', 'citroën c3 picasso',
-    'citroen c4', 'citroën c4', 'citroen c4 lounge', 'citroën c4 lounge',
-    'citroen c-elysee', 'citroën c-élysée', 'citroen xsara', 'citroën xsara',
+    'citroen c4', 'citroën c4',     'citroen c-elysee', 'citroën c-élysée', 'citroen xsara', 'citroën xsara',
     'citroen xsara picasso', 'citroën xsara picasso', 'citroen c15', 'citroën c15',
 
     // Honda
-    'honda civic', 'honda fit', 'honda city', 'honda accord',
-
+    'honda fit', 'honda city', 
     // Nissan
-    'nissan versa', 'nissan sentra', 'nissan tiida', 'nissan march', 'nissan leaf',
+    'nissan versa', 'nissan tiida', 'nissan march', 'nissan leaf',
     'nissan sunny', 'nissan almera',
 
     // Otros
     'suzuki fun', 'suzuki celerio', 'suzuki swift', 'suzuki baleno', 'suzuki alto',
-    'hyundai hb20', 'hyundai i10', 'hyundai grand i10', 'hyundai accent', 'hyundai elantra',
-    'kia picanto', 'kia rio', 'kia cerato', 'kia soul',
+    'hyundai hb20', 'hyundai i10', 'hyundai grand i10', 'hyundai accent',     'kia picanto', 'kia rio', 'kia soul',
     'daewoo lanos', 'daewoo nexia', 'daewoo racer', 'daewoo cielo',
     'seat toledo', 'seat ibiza', 'seat cordoba',
     'chery qq', 'chery arauca', 'chery fulwin',
 
     // Modelos sueltos (sin marca) — lo bastante distintivos como para
     // reconocerse solos, para cuando el cliente escribe solo el modelo.
-    'corolla', 'cronos', 'onix', 'sandero', 'fiesta', 'civic', 'yaris',
-    'etios', 'clio', 'fluence', 'logan', 'vento', 'bora', 'voyage',
-    'virtus', 'prisma', 'cruze', 'astra', 'celta', 'agile', 'palio',
+    'fiesta',     'etios', 'clio', 'logan', 'voyage',
+    'astra', 'celta', 'agile', 'palio',
     'siena', 'punto', 'argo', 'mobi', 'suran', 'fox', 'up!',
+    'gol', 'gol trend', 'corsa', 'corsa classic', 'ka', 'etios',
+  ],
+
+  /* =======================================================
+     AUTO MEDIANO — sedanes y hatchbacks medianos (al cliente
+     se le muestra igual que "Auto", solo cambia el precio)
+     ======================================================= */
+  auto_mediano: [
+    'toyota corolla', 'toyota corolla xei', 'toyota corolla seg', 'toyota corolla gli',
+    'toyota yaris', 'toyota camry',
+    'renault sandero', 'renault stepway', 'renault fluence', 'renault megane',
+    'chevrolet onix', 'chevrolet prisma', 'chevrolet cruze',
+    'vw vento', 'volkswagen vento', 'vw virtus', 'volkswagen virtus',
+    'vw jetta', 'volkswagen jetta', 'vw passat', 'volkswagen passat',
+    'vw bora', 'volkswagen bora', 'vw nivus', 'volkswagen nivus',
+    'ford focus', 'ford focus sedan', 'ford focus hatchback', 'ford mondeo',
+    'honda civic', 'honda accord', 'nissan sentra', 'hyundai elantra', 'kia cerato',
+    'peugeot 308', 'peugeot 408', 'peugeot 508',
+    'citroen c4 lounge', 'citroën c4 lounge', 'fiat cronos',
+
+    // Modelos sueltos (sin marca)
+    'corolla', 'yaris', 'sandero', 'stepway', 'onix', 'prisma', 'cruze', 'vento',
+    'virtus', 'bora', 'civic', 'fluence', 'cronos', 'nivus', 'sentra', 'jetta',
   ],
 
   /* =======================================================
@@ -110,12 +124,12 @@ const VEHICLE_MODEL_DATABASE = {
      ======================================================= */
   suv: [
     // Toyota
-    'toyota corolla cross', 'toyota sw4', 'toyota rav4', 'toyota rav-4',
+    'toyota corolla cross', 'toyota rav4', 'toyota rav-4',
     'toyota c-hr', 'toyota chr', 'toyota highlander', 'toyota fortuner',
 
     // Volkswagen
     'vw t-cross', 'volkswagen t-cross', 'vw tcross', 'volkswagen tcross',
-    'vw taos', 'volkswagen taos', 'vw nivus', 'volkswagen nivus',
+    'vw taos', 'volkswagen taos',
     'vw tiguan', 'volkswagen tiguan', 'vw touareg', 'volkswagen touareg',
 
     // Ford
@@ -158,7 +172,7 @@ const VEHICLE_MODEL_DATABASE = {
     'fiat pulse',
 
     // Mitsubishi
-    'mitsubishi asx', 'mitsubishi outlander', 'mitsubishi eclipse cross', 'mitsubishi pajero sport',
+    'mitsubishi asx', 'mitsubishi outlander', 'mitsubishi eclipse cross',
 
     // Chery
     'chery tiggo', 'chery tiggo 2', 'chery tiggo 3', 'chery tiggo 5', 'chery tiggo 7', 'chery tiggo 8',
@@ -183,15 +197,16 @@ const VEHICLE_MODEL_DATABASE = {
     'tucson', 'creta', 'sportage', 'captur', 'kuga', 'territory',
     'x-trail', 'xtrail', 'murano', 'pathfinder', 'juke', 'qashqai',
     'zr-v', 'zrv', 'wr-v', 'wrv', 'seltos', 'sorento', 'kona', 'pulse',
-    'outlander', 'tiggo', 'jimny', 'sw4', 'fortuner', 'rav4', 'rav-4',
-    'c-hr', 'chr', 'nivus', 'taos', 't-cross', 'tcross', 'corolla cross',
+    'outlander', 'tiggo', 'jimny', 'fortuner', 'rav4', 'rav-4',
+    'c-hr', 'chr', 'taos', 't-cross', 'tcross', 'corolla cross',
   ],
 
   /* =======================================================
      CAMIONETA — pickups medianas
      ======================================================= */
   camioneta: [
-    'toyota hilux',
+    'toyota hilux', 'toyota sw4', 'toyota hilux sw4',
+    'mitsubishi pajero', 'mitsubishi pajero sport', 'mitsubishi montero',
     'ford ranger', 'ford maverick',
     'volkswagen amarok', 'vw amarok',
     'chevrolet s10', 'chevrolet montana',
@@ -209,7 +224,7 @@ const VEHICLE_MODEL_DATABASE = {
     'isuzu d-max', 'isuzu dmax',
 
     // Modelos sueltos (sin marca)
-    'hilux', 'ranger', 'amarok', 'frontier', 'alaskan', 'toro', 'strada',
+    'hilux', 'sw4', 'pajero', 'pajero sport', 'montero', 'ranger', 'amarok', 'frontier', 'alaskan', 'toro', 'strada',
     'montana', 'l200', 'triton', 'landtrek', 'np300', 'gladiator', 's10',
     'd-max', 'dmax', 'bt-50', 'bt50', 'musso',
   ],
@@ -276,6 +291,7 @@ const VEHICLE_MODEL_DATABASE = {
 /* Lo único que el cliente ve en la web — nunca "Camioneta grande". */
 const INTERNAL_TO_PUBLIC_CATEGORY = {
   auto: 'Auto',
+  auto_mediano: 'Auto',
   suv: 'SUV',
   camioneta: 'Camioneta',
   camioneta_grande: 'Camioneta',
